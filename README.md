@@ -19,6 +19,31 @@ A notch app for macOS (SwiftUI/AppKit): media controls for every audio source, c
 - `swift tools/make-icon.swift Resources/AppIcon.icns` redraws the icon.
 - `MyNotch --snapshot out.png [--style nothing|glow] [--tab N] [--settings 1]` renders the notch to a PNG (native controls show as placeholders).
 
+## Screenshots
+
+Two looks, switchable in Settings. All screenshots use made-up demo data.
+
+**Glow** (soft accent glow, six accent colors)
+
+| | |
+|---|---|
+| ![Home](docs/screenshots/glow-home.png) | ![Media](docs/screenshots/glow-media.png) |
+| Home: now playing, files, clipboard, disk, running agents | Media: every audio source with volume, mute and pause |
+| ![Clipboard](docs/screenshots/glow-clipboard.png) | ![Code](docs/screenshots/glow-code.png) |
+| Clipboard history (password managers skipped) | Claude Code sessions with live status |
+| ![Tools](docs/screenshots/glow-tools.png) | ![This Mac](docs/screenshots/glow-mac.png) |
+| Tools: weather, reminders, timers, capture, launcher | This Mac: storage, memory, CPU, network, clean up |
+| ![Lights](docs/screenshots/glow-lights.png) | ![Settings](docs/screenshots/glow-settings.png) |
+| Home Assistant lights | Settings: city, sounds, style, accent, Home Assistant |
+
+**Nothing** (monochrome dot-matrix type and a Glyph Matrix, red only for "needs you")
+
+| | |
+|---|---|
+| ![Home](docs/screenshots/nothing-home.png) | ![Media](docs/screenshots/nothing-media.png) |
+| ![Clipboard](docs/screenshots/nothing-clipboard.png) | ![Code](docs/screenshots/nothing-code.png) |
+| ![Settings](docs/screenshots/nothing-settings.png) | |
+
 ## Connect Home Assistant (optional)
 
 1. In Home Assistant, click your name at the bottom of the sidebar, open the **Security** tab, scroll to **Long-lived access tokens**, choose **Create token**, name it "MyNotch" and copy it (it is shown only once).

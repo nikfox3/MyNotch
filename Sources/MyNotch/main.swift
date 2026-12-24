@@ -22,6 +22,7 @@ enum Vault {
     }
 }
 final class Model: ObservableObject {
+    nonisolated(unsafe) static var demo = false   // screenshot mode: no timers, no reads of the user's data
     @Published var open = false
     @Published var tab = 0
     enum ClipKind: String, CaseIterable { case text = "Text", link = "Links", image = "Images", file = "Files" }
@@ -77,6 +78,7 @@ final class Model: ObservableObject {
     @Published var perm: Perm? = nil
     private var permDir: URL { hookURL.deletingLastPathComponent().appendingPathComponent("perm") }
     func readPerms() {
+        if Model.demo { return }
         let fm = FileManager.default
         var found: Perm?
         for f in ((try? fm.contentsOfDirectory(atPath: permDir.path)) ?? []).sorted() where f.hasSuffix(".req") {
@@ -100,6 +102,7 @@ final class Model: ObservableObject {
         if sz > 1_000_000 { try? Data().write(to: hookURL); hookOffset = 0 } else { hookOffset = sz }
     }
     func readHooks() {
+        if Model.demo { return }
         readPerms()
         guard let h = try? FileHandle(forReadingFrom: hookURL) else { return }
         defer { try? h.close() }
@@ -165,8 +168,8 @@ final class Model: ObservableObject {
     @Published var haTokenInput = ""
     @Published var haMsg = ""
     static var haFile: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/MyNotch/ha.json") }
-    var haStored: Bool { Vault.get() != nil }
-    func haLoadURL() { if haURLInput.isEmpty, let d = try? Data(contentsOf: Self.haFile), let j = try? JSONSerialization.jsonObject(with: d) as? [String: String] { haURLInput = j["url"] ?? "" } }
+    var haStored: Bool { Model.demo || Vault.get() != nil }   // demo (screenshot) mode never touches the Keychain
+    func haLoadURL() { if Model.demo { return }; if haURLInput.isEmpty, let d = try? Data(contentsOf: Self.haFile), let j = try? JSONSerialization.jsonObject(with: d) as? [String: String] { haURLInput = j["url"] ?? "" } }
     func haSave() {
         var u = haURLInput.trimmingCharacters(in: .whitespacesAndNewlines); while u.hasSuffix("/") { u.removeLast() }
         let t = haTokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -194,6 +197,7 @@ final class Model: ObservableObject {
         URLSession.shared.dataTask(with: r) { d, _, e in DispatchQueue.main.async { self.haError = e == nil ? "" : "Can't reach Home Assistant: \((e! as NSError).localizedDescription)"; done?(d) } }.resume()
     }
     func refreshHA() {
+        if Model.demo { return }
         haRequest("/api/states") { d in
             guard let d, let a = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { return }
             func items(_ dom: String) -> [HAItem] { a.compactMap { e in
@@ -204,6 +208,7 @@ final class Model: ObservableObject {
         }
     }
     func refreshSessions() {
+        if Model.demo { return }
         DispatchQueue.global().async {
             let fm = FileManager.default
             let root = fm.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")
@@ -265,6 +270,7 @@ final class Model: ObservableObject {
 
     init() {
         Theme.nothing = styleMode == 1; Theme.idx = min(max(accentIdx, 0), Theme.palette.count - 1); Theme.glow = glowOn
+        if Model.demo { return }
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.pollClipboard() }
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.pollSlow() }
         pollSlow()
@@ -275,6 +281,7 @@ final class Model: ObservableObject {
     }
     func refreshToday() { fetchWeather(); fetchReminders() }
     func fetchWeather() {
+        if Model.demo { return }
         guard !cityName.isEmpty else { return }   // no city chosen yet
         let u = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(lat)&longitude=\(lon)&current=temperature_2m,apparent_temperature,weather_code&hourly=temperature_2m,weather_code&temperature_unit=fahrenheit&forecast_hours=6&timezone=auto")!
         URLSession.shared.dataTask(with: u) { d, _, _ in
@@ -292,6 +299,7 @@ final class Model: ObservableObject {
     static func icon(_ c: Int) -> String { switch c { case 0: return "sun.max"; case 1, 2: return "cloud.sun"; case 3: return "cloud"; case 45, 48: return "cloud.fog"; case 51...67, 80...82: return "cloud.rain"; case 71...77, 85, 86: return "cloud.snow"; case 95...99: return "cloud.bolt"; default: return "cloud" } }
     static func desc(_ c: Int) -> String { switch c { case 0: return "Clear"; case 1, 2: return "Partly cloudy"; case 3: return "Overcast"; case 45, 48: return "Fog"; case 51...67, 80...82: return "Rain"; case 71...77, 85, 86: return "Snow"; case 95...99: return "Thunderstorm"; default: return "" } }
     func fetchReminders() {
+        if Model.demo { return }
         store.requestFullAccessToReminders { ok, _ in
             guard ok else { return }
             let end = Calendar.current.date(bySettingHour: 23, minute: 59, second: 59, of: Date())!
@@ -304,6 +312,7 @@ final class Model: ObservableObject {
     private var firedReminders = Set<String>()
     // alert once for timed reminders that came due in the last 10 minutes (date-only ones never alert)
     func checkDueReminders() {
+        if Model.demo { return }
         guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess else { return }
         let now = Date()
         store.fetchReminders(matching: store.predicateForIncompleteReminders(withDueDateStarting: now.addingTimeInterval(-600), ending: now, calendars: nil)) { r in
@@ -333,6 +342,7 @@ final class Model: ObservableObject {
     }
     func run(_ path: String, _ args: [String]) { let p = Process(); p.executableURL = URL(fileURLWithPath: path); p.arguments = args; try? p.run() }
     func pollClipboard() {
+        if Model.demo { return }
         let pb = NSPasteboard.general
         guard pb.changeCount != lastCount else { return }
         lastCount = pb.changeCount
@@ -366,6 +376,7 @@ final class Model: ObservableObject {
     func running(_ app: String) -> Bool { NSWorkspace.shared.runningApplications.contains { $0.localizedName == app } }
     var volBusy = false, slowTick = 0
     func pollSlow() {
+        if Model.demo { return }
         if let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
            let src = (IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef])?.first,
            let d = IOPSGetPowerSourceDescription(info, src)?.takeUnretainedValue() as? [String: Any],
@@ -400,6 +411,7 @@ final class Model: ObservableObject {
         let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); return d
     }
     func pollNowPlaying() {
+        if Model.demo { return }
         DispatchQueue.global().async {
             guard let d = Self.adapter(["get"]), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
                 DispatchQueue.main.async { self.playing = false; self.title = ""; self.artwork = nil }; return }
@@ -415,6 +427,7 @@ final class Model: ObservableObject {
     }
     static let browsers = ["Brave Browser", "Google Chrome", "Microsoft Edge"]
     func pollBrowser() {
+        if Model.demo { return }
         for b in Self.browsers where running(b) {
             let src = """
             tell application "\(b)"
@@ -457,6 +470,7 @@ final class Model: ObservableObject {
         }
     }
     func pollSystem() {
+        if Model.demo { return }
         var size = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
         var cur = host_cpu_load_info()
         let ok = withUnsafeMutablePointer(to: &cur) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(size)) { host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &size) } }
@@ -525,6 +539,7 @@ final class Model: ObservableObject {
     static let probeJS = "(function(){var all=[].slice.call(document.querySelectorAll('video,audio'));var md=navigator.mediaSession.metadata;var m=all.filter(function(e){return !e.ended&&e.readyState>2&&(!e.paused||md)&&(md||!e.muted)});if(!m.length)return '';var e=m.filter(function(x){return !x.paused})[0]||m[0];var yt=document.querySelector('ytmusic-player-bar');var v=e.volume*100;if(yt&&yt.playerApi&&yt.playerApi.getVolume)v=yt.playerApi.getVolume();return JSON.stringify({t:md?md.title:document.title,a:md?md.artist:'',p:e.paused,v:Math.round(v),mu:e.muted,h:location.hostname,art:(md&&md.artwork&&md.artwork.length)?md.artwork[md.artwork.length-1].src:'',c:e.currentTime||0,d:isFinite(e.duration)?e.duration:0})})()"
     var srcBusy = false
     func pollSources() {
+        if Model.demo { return }
         if srcBusy { return }
         srcBusy = true
         DispatchQueue.global().async {
@@ -676,12 +691,14 @@ final class Model: ObservableObject {
         return (Double(String(data: d, encoding: .utf8)?.split(whereSeparator: \.isWhitespace).first ?? "0") ?? 0) / 1e6
     }
     func refreshStorageSplit() {
+        if Model.demo { return }
         DispatchQueue.global().async {
             let apps = Self.du("/Applications"), sys = Self.du("/System/Library") + Self.du("/Library")
             DispatchQueue.main.async { self.appsGB = apps; self.systemGB = sys }
         }
     }
     func refreshMacSizes() {
+        if Model.demo { return }
         let h = NSHomeDirectory()
         let items: [(String, String, String)] = [("Trash", "trash", h + "/.Trash"), ("Downloads", "arrow.down.circle", h + "/Downloads"), ("App caches", "shippingbox", h + "/Library/Caches"), ("Xcode derived data", "hammer", h + "/Library/Developer/Xcode/DerivedData")]
         cleanItems = items.map { ($0.0, -1, $0.1, $0.2) }
@@ -720,6 +737,7 @@ final class Model: ObservableObject {
         return a.runModal() == .alertFirstButtonReturn
     }
     func scan() {
+        if Model.demo { return }
         scanState = 1
         DispatchQueue.global().async {
             let fm = FileManager.default, h = NSHomeDirectory()
@@ -743,6 +761,7 @@ final class Model: ObservableObject {
     @Published var appRows: [AppRow] = []
     @Published var appSel = Set<String>()
     func loadApps() {
+        if Model.demo { return }
         DispatchQueue.global().async {
             let apps = ((try? FileManager.default.contentsOfDirectory(atPath: "/Applications")) ?? []).filter { $0.hasSuffix(".app") }
             let rows = apps.map { a -> AppRow in
@@ -859,6 +878,7 @@ final class Model: ObservableObject {
         return out.sorted { $0.1 > $1.1 }
     }
     func loadCodeSessions() {
+        if Model.demo { return }
         DispatchQueue.global().async {
             var rows: [CodeSession] = []
             for (f, d) in Self.claudeFiles(within: 86400).prefix(10) {
@@ -892,6 +912,7 @@ final class Model: ObservableObject {
         }
     }
     func loadToday() {
+        if Model.demo { return }
         DispatchQueue.global().async {
             let start = Calendar.current.startOfDay(for: Date()).timeIntervalSinceNow * -1
             var total = Set<String>(); var list: [(String, Int)] = []
@@ -910,6 +931,7 @@ final class Model: ObservableObject {
         }
     }
     func loadServers() {
+        if Model.demo { return }
         DispatchQueue.global().async {
             let out = Self.runOut("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-u", NSUserName()])
             var byPort: [Int: Int] = [:]
@@ -950,6 +972,7 @@ final class Model: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.loadServers() }
     }
     func loadPRs() {
+        if Model.demo { return }
         prState = 1
         DispatchQueue.global().async {
             let gh = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"].first { FileManager.default.isExecutableFile(atPath: $0) }
@@ -1067,7 +1090,7 @@ final class Model: ObservableObject {
     }
     // drives
     @Published var drives: [URL] = []
-    func refreshDrives() {   // only when the System pane is opened, so it never probes volumes in the background
+    func refreshDrives() { if Model.demo { return }; // only when the System pane is opened, so it never probes volumes in the background
         DispatchQueue.global().async {
             let d = (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsInternalKey], options: [.skipHiddenVolumes]) ?? [])
                 .filter { (try? $0.resourceValues(forKeys: [.volumeIsInternalKey]).volumeIsInternal) == false }
@@ -1383,7 +1406,7 @@ struct RootView: View {
             Spacer()
         }.padding(12).frame(width: 420).background(.black, in: RoundedRectangle(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.1)))
     }
-    var panelH: CGFloat { if m.showSettings { return 420 }; if m.tab == 4 && (m.sub == 3 || m.sub == 5) || m.tab == 5 || m.tab == 7 { return 330 }; if m.tab == 1 && m.sources.count + (showNative ? 1 : 0) > 2 { return 330 }; if m.tab == 0 && !m.alerts.isEmpty { return min(330 + CGFloat(m.alerts.count - 1) * 48, 400) }; return m.tab == 0 && (m.sessions.contains(where: \.working) || (m.timerRunning && m.timerMode != 1)) ? 330 : 250 }
+    var panelH: CGFloat { if m.showSettings { return 345 }; if m.tab == 4 && (m.sub == 3 || m.sub == 5) || m.tab == 5 || m.tab == 7 { return 330 }; if m.tab == 1 && m.sources.count + (showNative ? 1 : 0) > 2 { return 330 }; if m.tab == 0 && !m.alerts.isEmpty { return min(330 + CGFloat(m.alerts.count - 1) * 48, 400) }; return m.tab == 0 && (m.sessions.contains(where: \.working) || (m.timerRunning && m.timerMode != 1)) ? 330 : 250 }
     var panelStroke: Color { m.open ? (Theme.nothing ? .white.opacity(0.25) : Theme.glowOn ? Theme.tint.opacity(0.4) : .white.opacity(0.1)) : .white.opacity(0.3) }
     @ViewBuilder var panelFx: some View {
         if m.open && Theme.glowOn { RadialGradient(colors: [Theme.tint.opacity(0.2), .clear], center: .bottom, startRadius: 0, endRadius: 320).clipShape(PanelShape()).allowsHitTesting(false) }
@@ -2285,11 +2308,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // dev aid: `MyNotch --snapshot out.png [--style nothing|glow] [--tab N]` renders the open notch to a PNG and exits
     @MainActor func snapshotAndExit(_ a: [String]) {
         func arg(_ k: String) -> String? { a.firstIndex(of: k).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } }
+        Model.demo = true
         let m = Model(); m.styleMode = arg("--style") == "nothing" ? 1 : 0; m.open = true; m.tab = Int(arg("--tab") ?? "0") ?? 0
+        m.sub = Int(arg("--sub") ?? "0") ?? 0; m.codeSub = Int(arg("--codesub") ?? "0") ?? 0; m.macSub = Int(arg("--macsub") ?? "0") ?? 0
         if arg("--settings") != nil { m.showSettings = true }
-        let view = RootView(m: m, notchW: 180, notchH: 24).frame(width: 700, height: 420).background(Color(white: 0.18))
-        let r = ImageRenderer(content: view); r.scale = 2
-        if let img = r.nsImage, let t = img.tiffRepresentation, let png = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: arg("--snapshot") ?? "/tmp/mynotch.png")) }
+        // made-up demo data: nothing here comes from the user's Mac
+        let now = Date()
+        m.title = "Midnight Drive"; m.artist = "Neon Harbor"; m.playing = true; m.musicApp = "Music"; m.elapsed = 96; m.duration = 214; m.volume = 60
+        m.sources = [Model.Src(id: "a", wid: 1, idx: 1, app: "Brave Browser", title: "Late Night Lofi", artist: "Chill Collective", paused: false, volume: 70, muted: false, site: "music.youtube.com", art: "", cur: 61, dur: 188, stamp: now),
+                     Model.Src(id: "b", wid: 1, idx: 2, app: "Brave Browser", title: "Live: Speedrun Marathon", artist: "Speedrunners", paused: true, volume: 100, muted: false, site: "twitch.tv", art: "", cur: 0, dur: 0, stamp: now)]
+        m.clips = [Model.Clip(kind: .text, text: "Remember to renew the domain before Friday", image: nil, file: nil, app: "Notes", date: now.addingTimeInterval(-40)),
+                   Model.Clip(kind: .link, text: "https://example.com/articles/design-systems", image: nil, file: nil, app: "Safari", date: now.addingTimeInterval(-300)),
+                   Model.Clip(kind: .text, text: "swift build -c release", image: nil, file: nil, app: "Terminal", date: now.addingTimeInterval(-900)),
+                   Model.Clip(kind: .file, text: "Quarterly report.pdf", image: nil, file: URL(fileURLWithPath: "/tmp/Quarterly report.pdf"), app: "Finder", date: now.addingTimeInterval(-2400))]
+        m.sessions = [Model.Session(id: "1", name: "website-redesign", age: 5, hooked: true), Model.Session(id: "2", name: "api-server", age: 200, hooked: false)]
+        m.codeSessions = [Model.CodeSession(id: "1", name: "website-redesign", title: "Fix the mobile nav menu", last: "Editing Header.tsx", tool: "Edit", age: 4, hooked: true),
+                          Model.CodeSession(id: "2", name: "api-server", title: "Add rate limiting", last: "Finished", tool: "Bash", age: 400, hooked: false),
+                          Model.CodeSession(id: "3", name: "notes-app", title: "Explain the sync bug", last: "Waiting for you", tool: "Read", age: 900, hooked: false)]
+        m.servers = [Model.Server(id: 1, port: 3000, label: "Next.js", sub: "website-redesign", pid: 101), Model.Server(id: 2, port: 8000, label: "Python", sub: "api-server", pid: 102)]
+        m.prs = [("Add dark mode toggle", "acme/website", "https://example.com/1"), ("Fix login redirect", "acme/api", "https://example.com/2")]; m.prState = 2
+        m.todayFiles = 12; m.todayList = [("Screenshots", 5), ("Documents", 4), ("Downloads", 3)]
+        m.haLights = [Model.HAItem(id: "light.a", name: "Living room", on: true), Model.HAItem(id: "light.b", name: "Desk lamp", on: true), Model.HAItem(id: "light.c", name: "Hallway", on: false), Model.HAItem(id: "light.d", name: "Bedroom", on: false)]
+        m.haURLInput = "http://homeassistant.local:8123"; m.temp = "58°"; m.cityName = "Springfield"; m.reminders = ["Call the dentist", "Pick up parcel"]
+        m.cpu = 18; m.memUsed = 9.4; m.memTotal = 16; m.diskFree = 180; m.diskTotal = 500; m.battery = "82%"
+        if arg("--alert") != nil { m.alerts = [Model.Alert(icon: "timer", title: "Timer finished", sub: "Tea", kind: "timer", sid: "")] }
+        let win = NSWindow(contentRect: NSRect(x: -12000, y: -12000, width: 700, height: 420), styleMask: .borderless, backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: RootView(m: m, notchW: 180, notchH: 24).frame(width: 700, height: 420, alignment: .top).background(Color(white: 0.14)))
+        win.contentView = host; win.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(2.5))
+        host.layoutSubtreeIfNeeded()
+        if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) { host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: arg("--snapshot") ?? "/tmp/mynotch.png")) }
         exit(0)
     }
     func applicationDidFinishLaunching(_ n: Notification) {
