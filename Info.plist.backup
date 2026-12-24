@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>MyNotch</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.nikfox.mynotch</string>
+	<key>CFBundleName</key>
+	<string>MyNotch</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Control Music/Spotify</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Show your camera in Mirror</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Talk to Home Assistant on your network</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Show reminders due today in Tools</string>
+</dict>
+</plist>

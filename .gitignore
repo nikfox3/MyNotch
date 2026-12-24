@@ -1,0 +1,5 @@
+.build/
+MyNotch.app/
+*.p12
+*.key
+.DS_Store
