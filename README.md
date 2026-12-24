@@ -1,6 +1,15 @@
 # MyNotch
 
-A notch app for macOS (SwiftUI/AppKit): media controls for every audio source, clipboard history, file shelf, timers, Mac care tools, Home Assistant lights, and a Claude Code tab with live agent status. An original take on the idea behind NotchOne; no code or assets were copied. Single source file: `Sources/MyNotch/main.swift`.
+## Install
+
+1. Download `MyNotch.dmg` from the [latest release](https://github.com/nikfox3/MyNotch/releases/latest).
+2. Open it and drag MyNotch onto Applications.
+3. First launch: right-click MyNotch in Applications, choose **Open**, then **Open** again. (The app is signed with a self-signed certificate, not notarized by Apple, so macOS asks once.)
+4. Grant the permissions it asks for as you use each feature (Calendar/Reminders, Automation for browser audio, Accessibility is not needed).
+
+Requires an Apple Silicon Mac on macOS 14 or later. Everything works without setup except Home Assistant lights and Claude Code instant status, which are optional (see Configuration).
+
+A notch app for macOS (SwiftUI/AppKit): media controls for every audio source, clipboard history, file shelf, timers, Mac care tools, Home Assistant lights, and a Claude Code tab with live agent status. Single source file: `Sources/MyNotch/main.swift`.
 
 ## Build and run
 
