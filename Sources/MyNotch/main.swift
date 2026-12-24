@@ -4,8 +4,23 @@ import IOKit.ps
 import EventKit
 import AVFoundation
 import CoreServices
+import Security
 
 // MARK: - Model
+/// Home Assistant token storage: macOS Keychain, this device only (never synced, never in a file).
+enum Vault {
+    private static var q: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "MyNotch", kSecAttrAccount as String: "homeassistant"] }
+    static func get() -> String? {
+        var out: AnyObject?
+        guard SecItemCopyMatching(q.merging([kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]) { $1 } as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+    static func set(_ t: String) -> Bool {
+        let data = Data(t.utf8)
+        if SecItemUpdate(q as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecSuccess { return true }
+        return SecItemAdd(q.merging([kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]) { $1 } as CFDictionary, nil) == errSecSuccess
+    }
+}
 final class Model: ObservableObject {
     @Published var open = false
     @Published var tab = 0
@@ -146,14 +161,33 @@ final class Model: ObservableObject {
     @Published var haLights: [HAItem] = []
     @Published var haScripts: [HAItem] = []
     @Published var haError = ""
+    @Published var haURLInput = ""
+    @Published var haTokenInput = ""
+    @Published var haMsg = ""
+    static var haFile: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/MyNotch/ha.json") }
+    var haStored: Bool { Vault.get() != nil }
+    func haLoadURL() { if haURLInput.isEmpty, let d = try? Data(contentsOf: Self.haFile), let j = try? JSONSerialization.jsonObject(with: d) as? [String: String] { haURLInput = j["url"] ?? "" } }
+    func haSave() {
+        var u = haURLInput.trimmingCharacters(in: .whitespacesAndNewlines); while u.hasSuffix("/") { u.removeLast() }
+        let t = haTokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard u.hasPrefix("http://") || u.hasPrefix("https://") else { haMsg = "URL must start with http:// or https://"; return }
+        guard !t.isEmpty || haStored else { haMsg = "Paste an access token"; return }
+        if !t.isEmpty, !Vault.set(t) { haMsg = "Could not save to Keychain"; return }
+        try? FileManager.default.createDirectory(at: Self.haFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let d = try? JSONSerialization.data(withJSONObject: ["url": u]) { try? d.write(to: Self.haFile, options: .atomic); try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.haFile.path) }
+        haTokenInput = ""; haMsg = "Saved"; haError = ""; refreshHA()
+    }
     private var haCfg: (url: String, token: String)? {
-        let f = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/MyNotch/ha.json")
-        guard let d = try? Data(contentsOf: f), let j = try? JSONSerialization.jsonObject(with: d) as? [String: String],
-              let u = j["url"], let t = j["token"] else { return nil }
+        // one-time migration: an old ha.json held the token in plain text; move it into the Keychain
+        if let d = try? Data(contentsOf: Self.haFile), var j = try? JSONSerialization.jsonObject(with: d) as? [String: String], let old = j["token"] {
+            if Vault.set(old) { j["token"] = nil; try? JSONSerialization.data(withJSONObject: j).write(to: Self.haFile, options: .atomic) }
+        }
+        guard let d = try? Data(contentsOf: Self.haFile), let j = try? JSONSerialization.jsonObject(with: d) as? [String: String],
+              let u = j["url"], let t = Vault.get() else { return nil }
         return (u, t)
     }
     func haRequest(_ path: String, body: [String: String]? = nil, done: ((Data?) -> Void)? = nil) {
-        guard let c = haCfg, let url = URL(string: c.url + path) else { haError = "Missing ~/Library/Application Support/MyNotch/ha.json"; return }
+        guard let c = haCfg, let url = URL(string: c.url + path) else { haError = "Set up Home Assistant in Settings"; return }
         var r = URLRequest(url: url); r.timeoutInterval = 6
         r.setValue("Bearer " + c.token, forHTTPHeaderField: "Authorization")
         if let body { r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.httpBody = try? JSONSerialization.data(withJSONObject: body) }
@@ -1349,7 +1383,7 @@ struct RootView: View {
             Spacer()
         }.padding(12).frame(width: 420).background(.black, in: RoundedRectangle(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.1)))
     }
-    var panelH: CGFloat { if m.showSettings { return 340 }; if m.tab == 4 && (m.sub == 3 || m.sub == 5) || m.tab == 5 || m.tab == 7 { return 330 }; if m.tab == 1 && m.sources.count + (showNative ? 1 : 0) > 2 { return 330 }; if m.tab == 0 && !m.alerts.isEmpty { return min(330 + CGFloat(m.alerts.count - 1) * 48, 400) }; return m.tab == 0 && (m.sessions.contains(where: \.working) || (m.timerRunning && m.timerMode != 1)) ? 330 : 250 }
+    var panelH: CGFloat { if m.showSettings { return 420 }; if m.tab == 4 && (m.sub == 3 || m.sub == 5) || m.tab == 5 || m.tab == 7 { return 330 }; if m.tab == 1 && m.sources.count + (showNative ? 1 : 0) > 2 { return 330 }; if m.tab == 0 && !m.alerts.isEmpty { return min(330 + CGFloat(m.alerts.count - 1) * 48, 400) }; return m.tab == 0 && (m.sessions.contains(where: \.working) || (m.timerRunning && m.timerMode != 1)) ? 330 : 250 }
     var panelStroke: Color { m.open ? (Theme.nothing ? .white.opacity(0.25) : Theme.glowOn ? Theme.tint.opacity(0.4) : .white.opacity(0.1)) : .white.opacity(0.3) }
     @ViewBuilder var panelFx: some View {
         if m.open && Theme.glowOn { RadialGradient(colors: [Theme.tint.opacity(0.2), .clear], center: .bottom, startRadius: 0, endRadius: 320).clipShape(PanelShape()).allowsHitTesting(false) }
@@ -1360,6 +1394,7 @@ struct RootView: View {
     }
     var settingsView: some View {
         VStack(spacing: 8) {
+            Color.clear.frame(height: 0).onAppear { m.haLoadURL() }
             Card { HStack(spacing: 8) {
                 cap("Weather")
                 Text(m.cityName.isEmpty ? "Not set" : m.cityName).font(.system(size: 13, weight: .semibold)).lineLimit(1); Spacer()
@@ -1386,6 +1421,15 @@ struct RootView: View {
                             .contentShape(Circle()).onTapGesture { m.accentIdx = i } } }
                     Spacer()
                 }
+            } }
+            Card { VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    cap("Home Assistant")
+                    TextField("http://homeassistant.local:8123", text: $m.haURLInput).textFieldStyle(.plain).font(.system(size: 12)).padding(6).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                    SecureField(m.haStored ? "Token saved in Keychain" : "Access token", text: $m.haTokenInput).textFieldStyle(.plain).font(.system(size: 12)).padding(6).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 7)).frame(width: 170)
+                    PillButton(label: "Save") { m.haSave() }
+                }
+                if !m.haMsg.isEmpty { Text(m.haMsg).font(.system(size: 11)).foregroundStyle(Color.dim) }
             } }
             HStack { Spacer(); PillButton(label: "Quit MyNotch") { NSApp.terminate(nil) } }
             Spacer(minLength: 0)

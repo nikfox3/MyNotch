@@ -21,7 +21,7 @@ A notch app for macOS (SwiftUI/AppKit): media controls for every audio source, c
 
 ## Configuration (all local, none in this repo)
 
-- Home Assistant: `~/Library/Application Support/MyNotch/ha.json` as `{"url": "...", "token": "..."}`, chmod 600.
+- Home Assistant: enter the URL and a long-lived access token in Settings. The token is stored in your macOS Keychain (this device only, never in a file or synced); the URL is saved in `~/Library/Application Support/MyNotch/ha.json`.
 - Weather city, sounds, style and accent are set in the in-app Settings (gear in the notch header, or click the menu bar icon).
 - Claude Code hooks: copy `hooks/hook.sh` and `hooks/perm.sh` to `~/Library/Application Support/MyNotch/` and register them in `~/.claude/settings.json` (UserPromptSubmit, Stop, Notification, PostToolUse and SessionEnd call `hook.sh <Event>`; PermissionRequest calls `perm.sh` with a 30 second timeout). `perm.sh` shows Allow/Deny in the notch for 20 seconds and otherwise leaves Claude's normal prompt untouched.
 
@@ -31,7 +31,7 @@ MyNotch has no analytics, accounts or telemetry, and nothing it reads leaves you
 
 - Weather: the city you type, then its coordinates, go to open-meteo.com. Nothing else.
 - Album art and video thumbnails are downloaded from the address the playing media provides.
-- Home Assistant: requests go only to the URL you put in `ha.json`. Prefer an `https://` address; with plain `http://` the token travels unencrypted on your network.
+- Home Assistant: requests go only to the URL you enter in Settings; the token lives in your Keychain. Prefer an `https://` address; with plain `http://` the token travels unencrypted on your network.
 - Clipboard history is kept in memory only and skips password managers. Browser tab titles and URLs are read locally through Apple Events and never sent anywhere.
 - The Claude Code hooks are optional, local to your Mac, and only write small log files in `~/Library/Application Support/MyNotch/`.
 
