@@ -5,7 +5,7 @@
 1. Download `MyNotch.dmg` from the [latest release](https://github.com/nikfox3/MyNotch/releases/latest).
 2. Open it and drag MyNotch onto Applications.
 3. First launch: right-click MyNotch in Applications, choose **Open**, then **Open** again. (The app is signed with a self-signed certificate, not notarized by Apple, so macOS asks once.)
-4. Grant the permissions it asks for as you use each feature (Calendar/Reminders, Automation for browser audio, Accessibility is not needed).
+4. Allow the permission prompts as you use each feature (Reminders, Automation for browser audio, camera for the mirror, local network for Home Assistant).
 
 Requires an Apple Silicon Mac on macOS 14 or later. Everything works without setup except Home Assistant lights and Claude Code instant status, which are optional (see Configuration).
 
