@@ -24,3 +24,7 @@ A notch app for macOS (SwiftUI/AppKit): media controls for every audio source, c
 - Home Assistant: `~/Library/Application Support/MyNotch/ha.json` as `{"url": "...", "token": "..."}`, chmod 600.
 - Weather city, sounds, style and accent are set in the in-app Settings (gear in the notch header, or click the menu bar icon).
 - Claude Code hooks: copy `hooks/hook.sh` and `hooks/perm.sh` to `~/Library/Application Support/MyNotch/` and register them in `~/.claude/settings.json` (UserPromptSubmit, Stop, Notification, PostToolUse and SessionEnd call `hook.sh <Event>`; PermissionRequest calls `perm.sh` with a 30 second timeout). `perm.sh` shows Allow/Deny in the notch for 20 seconds and otherwise leaves Claude's normal prompt untouched.
+
+## Download
+
+[**Download MyNotch.dmg**](https://github.com/nikfox3/MyNotch/releases/latest/download/MyNotch.dmg) (latest release, Apple Silicon, macOS 14+). Install steps are at the top of this page.
