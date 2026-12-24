@@ -25,6 +25,16 @@ A notch app for macOS (SwiftUI/AppKit): media controls for every audio source, c
 - Weather city, sounds, style and accent are set in the in-app Settings (gear in the notch header, or click the menu bar icon).
 - Claude Code hooks: copy `hooks/hook.sh` and `hooks/perm.sh` to `~/Library/Application Support/MyNotch/` and register them in `~/.claude/settings.json` (UserPromptSubmit, Stop, Notification, PostToolUse and SessionEnd call `hook.sh <Event>`; PermissionRequest calls `perm.sh` with a 30 second timeout). `perm.sh` shows Allow/Deny in the notch for 20 seconds and otherwise leaves Claude's normal prompt untouched.
 
+## Privacy
+
+MyNotch has no analytics, accounts or telemetry, and nothing it reads leaves your Mac except the requests below.
+
+- Weather: the city you type, then its coordinates, go to open-meteo.com. Nothing else.
+- Album art and video thumbnails are downloaded from the address the playing media provides.
+- Home Assistant: requests go only to the URL you put in `ha.json`. Prefer an `https://` address; with plain `http://` the token travels unencrypted on your network.
+- Clipboard history is kept in memory only and skips password managers. Browser tab titles and URLs are read locally through Apple Events and never sent anywhere.
+- The Claude Code hooks are optional, local to your Mac, and only write small log files in `~/Library/Application Support/MyNotch/`.
+
 ## Download
 
 [**Download MyNotch.dmg**](https://github.com/nikfox3/MyNotch/releases/latest/download/MyNotch.dmg) (latest release, Apple Silicon, macOS 14+). Install steps are at the top of this page.
