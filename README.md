@@ -19,6 +19,15 @@ A notch app for macOS (SwiftUI/AppKit): media controls for every audio source, c
 - `swift tools/make-icon.swift Resources/AppIcon.icns` redraws the icon.
 - `MyNotch --snapshot out.png [--style nothing|glow] [--tab N] [--settings 1]` renders the notch to a PNG (native controls show as placeholders).
 
+## Connect Home Assistant (optional)
+
+1. In Home Assistant, click your name at the bottom of the sidebar, open the **Security** tab, scroll to **Long-lived access tokens**, choose **Create token**, name it "MyNotch" and copy it (it is shown only once).
+2. In MyNotch, open the notch, click the gear icon (or click the MyNotch icon in the menu bar) to open Settings.
+3. In the **Home Assistant** row, enter your address (for example `http://homeassistant.local:8123`) and paste the token, then click **Save**.
+4. Open the lightbulb tab. Your lights and scripts appear there.
+
+The token goes into your macOS Keychain and stays on this Mac. To remove it, delete the "MyNotch" item in the Keychain Access app, or revoke the token in your Home Assistant profile.
+
 ## Configuration (all local, none in this repo)
 
 - Home Assistant: enter the URL and a long-lived access token in Settings. The token is stored in your macOS Keychain (this device only, never in a file or synced); the URL is saved in `~/Library/Application Support/MyNotch/ha.json`.
